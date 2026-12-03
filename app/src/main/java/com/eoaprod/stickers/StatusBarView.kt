@@ -49,7 +49,7 @@ class StatusBarView(c: Context) : View(c) {
     }
 
     override fun invalidateDrawable(who: Drawable) = invalidate()
-    override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) { postAtTime(what, `when`) }
+    override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) { postDelayed(what, `when` - android.os.SystemClock.uptimeMillis()) }
     override fun unscheduleDrawable(who: Drawable, what: Runnable) { removeCallbacks(what) }
 
     override fun onDraw(cv: Canvas) {
