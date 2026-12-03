@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Stickers" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#FF6A3D</item>
+        <item name="colorSecondary">#3D8BFF</item>
+    </style>
+</resources>

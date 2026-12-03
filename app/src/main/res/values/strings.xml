@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">מדבקות סטטוס</string>
+    <string name="service_desc">מציג את המדבקות שבחרת מעל שורת הסטטוס, עם אנימציה. השירות לא קורא שום תוכן מהמסך.</string>
+</resources>
