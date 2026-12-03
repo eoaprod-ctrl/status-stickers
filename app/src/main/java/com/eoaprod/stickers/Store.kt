@@ -31,12 +31,15 @@ class Item(
     var flip: Boolean = false,
     var color: Int = 0xFF3D8BFF.toInt(),
     var outline: Int = 0xFFFFFFFF.toInt(),
+    var original: String? = null, // untouched copy of the picked image
+    var cut: Boolean = false,      // background removed
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("kind", kind.name).put("file", file ?: "")
         .put("x", xFrac.toDouble()).put("y", yDp.toDouble()).put("size", sizeDp.toDouble())
         .put("anim", anim.name).put("speed", speed.toDouble()).put("flip", flip)
         .put("color", color).put("outline", outline)
+        .put("original", original ?: "").put("cut", cut)
 
     companion object {
         fun fromJson(o: JSONObject) = Item(
@@ -51,6 +54,8 @@ class Item(
             flip = o.optBoolean("flip", false),
             color = o.optInt("color", 0xFF3D8BFF.toInt()),
             outline = o.optInt("outline", 0xFFFFFFFF.toInt()),
+            original = o.optString("original").ifEmpty { null },
+            cut = o.optBoolean("cut", false),
         )
     }
 }

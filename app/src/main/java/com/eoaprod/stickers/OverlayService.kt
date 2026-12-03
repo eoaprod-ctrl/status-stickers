@@ -135,7 +135,9 @@ class OverlayService : AccessibilityService() {
 
         val r = FrameLayout(this)
         r.clipChildren = false
-        if (editMode) r.setBackgroundColor(0x33FF6A3D)
+        // positions are absolute from the left edge — never mirror them for Hebrew
+        r.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        if (editMode) r.setBackgroundColor(0x30FF7A45)
 
         for (it in items) addItem(r, it, screenW)
 
@@ -204,7 +206,7 @@ class OverlayService : AccessibilityService() {
         }
         val wrap = FrameLayout(this).apply { clipChildren = false }
         wrap.addView(inner, FrameLayout.LayoutParams(w, h))
-        val lp = FrameLayout.LayoutParams(w, h).apply {
+        val lp = FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.LEFT).apply {
             leftMargin = (item.xFrac * screenW - w / 2f).toInt()
             topMargin = dp(item.yDp).toInt()
         }

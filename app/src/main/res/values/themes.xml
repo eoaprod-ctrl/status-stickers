@@ -1,6 +1,17 @@
 <resources>
-    <style name="Theme.Stickers" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#FF6A3D</item>
-        <item name="colorSecondary">#3D8BFF</item>
+    <style name="Theme.Stickers" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#FF7A45</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#4A2618</item>
+        <item name="colorOnPrimaryContainer">#FFD9CC</item>
+        <item name="colorSecondary">#FFB089</item>
+        <item name="colorOnSecondary">#2B1309</item>
+        <item name="colorSurface">#1B1D26</item>
+        <item name="colorOnSurface">#F2F2F5</item>
+        <item name="colorOutline">#4A4D5C</item>
+        <item name="android:colorBackground">#111218</item>
+        <item name="android:statusBarColor">#111218</item>
+        <item name="android:navigationBarColor">#111218</item>
+        <item name="sliderStyle">@style/Widget.MaterialComponents.Slider</item>
     </style>
 </resources>
