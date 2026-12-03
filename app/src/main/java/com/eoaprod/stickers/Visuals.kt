@@ -1,6 +1,5 @@
 package com.eoaprod.stickers
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -14,7 +13,6 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
-import android.view.animation.LinearInterpolator
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
@@ -101,42 +99,37 @@ class BatteryView(c: Context) : View(c) {
 }
 
 object Motion {
-    /** Starts an endless animation of [v] according to [a]. Returns null for NONE. */
-    fun start(v: View, a: Anim, speed: Float, flip: Boolean): ValueAnimator? {
+    /** Sets the pose of [v] at phase [t] (0..1) of animation [a]. Runs on our own frame clock,
+     *  so it works even when the phone's system animations are turned off. */
+    fun apply(v: View, a: Anim, t: Float, flip: Boolean) {
         val sx = if (flip) -1f else 1f
-        v.scaleX = sx
-        if (a == Anim.NONE) return null
-        val dur = (a.baseMs / speed.coerceIn(0.3f, 3f)).toLong()
-        return ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = dur
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = LinearInterpolator()
-            addUpdateListener { an ->
-                val t = an.animatedValue as Float
-                val h = v.height.toFloat().coerceAtLeast(1f)
-                val s2 = sin(2 * PI * t).toFloat()
-                when (a) {
-                    Anim.BOUNCE -> v.translationY = -abs(sin(PI * t)).toFloat() * h * 0.28f
-                    Anim.WIGGLE -> { v.pivotX = v.width / 2f; v.pivotY = v.height / 2f; v.rotation = s2 * 12f }
-                    Anim.SWING -> { v.pivotX = v.width / 2f; v.pivotY = 0f; v.rotation = s2 * 18f }
-                    Anim.PULSE -> { val k = 1f + 0.13f * s2; v.scaleX = k * sx; v.scaleY = k }
-                    Anim.FLOAT -> { v.translationY = s2 * h * 0.12f; v.translationX = cos(2 * PI * t).toFloat() * h * 0.1f }
-                    Anim.SPIN -> { v.pivotX = v.width / 2f; v.pivotY = v.height / 2f; v.rotation = 360f * t }
-                    Anim.PEEK -> {
-                        // hides below the line for a moment, then pops back up
-                        val p = when {
-                            t < 0.55f -> 0f
-                            t < 0.65f -> (t - 0.55f) / 0.1f
-                            t < 0.85f -> 1f
-                            else -> 1f - (t - 0.85f) / 0.15f
-                        }
-                        v.translationY = p * h * 0.9f
-                        v.alpha = 1f - p * 0.9f
-                    }
-                    Anim.NONE -> {}
-                }
+        val h = v.height.toFloat().coerceAtLeast(1f)
+        val s2 = sin(2 * PI * t).toFloat()
+        v.pivotX = v.width / 2f; v.pivotY = v.height / 2f
+        when (a) {
+            Anim.NONE -> { v.scaleX = sx }
+            Anim.BOUNCE -> { v.scaleX = sx; v.translationY = -abs(sin(PI * t)).toFloat() * h * 0.3f }
+            Anim.WIGGLE -> { v.scaleX = sx; v.rotation = s2 * 12f }
+            Anim.SWING -> { v.scaleX = sx; v.pivotY = 0f; v.rotation = s2 * 18f }
+            Anim.PULSE -> { val k = 1f + 0.14f * s2; v.scaleX = k * sx; v.scaleY = k }
+            Anim.FLOAT -> {
+                v.scaleX = sx
+                v.translationY = s2 * h * 0.12f; v.translationX = cos(2 * PI * t).toFloat() * h * 0.1f
             }
-            start()
+            Anim.SPIN -> { v.scaleX = sx; v.rotation = 360f * t }
+            Anim.PEEK -> {
+                v.scaleX = sx
+                val p = when {
+                    t < 0.55f -> 0f
+                    t < 0.65f -> (t - 0.55f) / 0.1f
+                    t < 0.85f -> 1f
+                    else -> 1f - (t - 0.85f) / 0.15f
+                }
+                v.translationY = p * h * 0.9f
+                v.alpha = 1f - p * 0.9f
+            }
         }
     }
+
+    fun periodMs(a: Anim, speed: Float) = (a.baseMs / speed.coerceIn(0.3f, 3f)).toLong().coerceAtLeast(100)
 }

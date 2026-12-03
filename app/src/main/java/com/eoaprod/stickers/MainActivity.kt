@@ -21,6 +21,10 @@ import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationManagerCompat
+import com.eoaprod.stickers.Store.barColor
+import com.eoaprod.stickers.Store.barOn
+import com.eoaprod.stickers.Store.batteryColor
 import com.eoaprod.stickers.Store.enabled
 import com.eoaprod.stickers.Store.hideFullscreen
 import com.eoaprod.stickers.Store.hideLandscape
@@ -49,10 +53,27 @@ class MainActivity : AppCompatActivity() {
     private lateinit var editHint: TextView
     private lateinit var busy: View
     private var selectedId: String? = null
+    private var notifRow: View? = null
     private val liveDrawables = mutableListOf<Drawable>()
 
     private val pick = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(8)) { uris ->
         if (!uris.isNullOrEmpty()) importImages(uris)
+    }
+
+    private val pickCamera = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val list = Store.items(this)
+        list.filter { it.kind == Kind.CAMERA }.forEach { deleteFiles(it) }
+        list.removeAll { it.kind == Kind.CAMERA }
+        val item = Item(kind = Kind.CAMERA, anim = Anim.NONE)
+        val src = File(Store.stickerDir(this), item.id + ".src")
+        val ok = runCatching {
+            contentResolver.openInputStream(uri)!!.use { i -> src.outputStream().use { i.copyTo(it) } }
+        }.isSuccess
+        if (!ok) { toast("לא הצלחתי לקרוא את התמונה"); return@registerForActivityResult }
+        item.original = src.name; item.file = src.name
+        list += item; Store.save(this, list); selectedId = item.id
+        applyChanges(); renderTiles(); renderEditor()
     }
 
     private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
@@ -96,6 +117,24 @@ class MainActivity : AppCompatActivity() {
 
         editorBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(editorBox)
+
+        page.addView(sectionTitle("שורת הסטטוס"))
+        page.addView(card().apply {
+            addView(toggleRow("שורת סטטוס מעוצבת (שעון, קליטה, סוללה)", barOn) { barOn = it; applyChanges() })
+            addView(label("צבע השורה"))
+            addView(colorRow(listOf(0xFFFFFFFF, 0xFF000000, 0xFFFFD6E0, 0xFFCDEFD9, 0xFFCFE6FF, 0xFFE4D7FF, 0xFFFFE8B0), barColor) { col ->
+                barColor = col; applyChanges(); recreate()
+            })
+            addView(label("צבע הסוללה"))
+            addView(colorRow(listOf(0xFF3D8BFF, 0xFF34C759, 0xFFFFC23D, 0xFFFF7A45, 0xFFE84393, 0xFF9B59B6), batteryColor) { col ->
+                batteryColor = col; applyChanges(); recreate()
+            })
+            addView(divider())
+            notifRow = toggleRow("אייקוני התראות בשורה", NotificationManagerCompat.getEnabledListenerPackages(this@MainActivity).contains(packageName)) {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+            addView(notifRow)
+        })
 
         page.addView(sectionTitle("הגדרות"))
         page.addView(card().apply {
@@ -147,6 +186,11 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshStatus(); renderTiles(); renderEditor()
+        val on = NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+        ((notifRow as? LinearLayout)?.getChildAt(1) as? MaterialSwitch)?.let { sw ->
+            sw.setOnCheckedChangeListener(null); sw.isChecked = on
+            sw.setOnCheckedChangeListener { _, _ -> startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        }
     }
 
     override fun onStop() {
@@ -181,7 +225,7 @@ class MainActivity : AppCompatActivity() {
             val isGif = contentResolver.getType(uri)?.contains("gif") == true
             if (isGif) { addItem(item); next(); return }
             val out = File(dir, item.id + ".png")
-            Cutout.make(this, src, out) { done, err ->
+            Cutout.make(this, src, out, File(dir, item.id + ".b.png")) { done, err ->
                 if (done) { item.file = out.name; item.cut = true } else err?.let { toast(it) }
                 addItem(item); next()
             }
@@ -202,11 +246,17 @@ class MainActivity : AppCompatActivity() {
         }
         busy.visibility = View.VISIBLE
         val out = File(dir, item.id + ".png")
-        Cutout.make(this, File(dir, orig), out) { done, err ->
+        Cutout.make(this, File(dir, orig), out, File(dir, item.id + ".b.png")) { done, err ->
             busy.visibility = View.GONE
-            if (done) Store.update(this, item.id) { it.file = out.name; it.cut = true } else err?.let { toast(it) }
+            if (done) Store.update(this, item.id) {
+                it.cut = true; it.file = if (it.border) item.id + ".b.png" else out.name
+            } else err?.let { toast(it) }
             applyChanges(); renderTiles(); renderEditor()
         }
+    }
+
+    private fun deleteFiles(item: Item) {
+        Store.stickerDir(this).listFiles()?.filter { it.name.startsWith(item.id) }?.forEach { it.delete() }
     }
 
     private fun toggleEdit() {
@@ -259,7 +309,11 @@ class MainActivity : AppCompatActivity() {
         tiles.addView(addTile("🔋", "סוללה") {
             addItem(Item(kind = Kind.BATTERY, xFrac = 0.86f, yDp = 5f, sizeDp = 16f, anim = Anim.NONE))
             applyChanges(); renderTiles(); renderEditor()
-        }, LinearLayout.LayoutParams(dp(86), dp(86)))
+        }, LinearLayout.LayoutParams(dp(86), dp(86)).apply { marginEnd = dp(10) })
+        if (items.none { it.kind == Kind.CAMERA })
+            tiles.addView(addTile("📷", "מסביב למצלמה") {
+                pickCamera.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }, LinearLayout.LayoutParams(dp(86), dp(86)))
         refreshStatus()
     }
 
@@ -306,16 +360,28 @@ class MainActivity : AppCompatActivity() {
         // title row
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         row.addView(TextView(this).apply {
-            text = if (item.kind == Kind.BATTERY) "סוללה" else "מדבקה"
+            text = when (item.kind) { Kind.BATTERY -> "סוללה"; Kind.CAMERA -> "תמונה מסביב למצלמה"; else -> "מדבקה" }
             textSize = 18f; setTextColor(TEXT); setTypeface(typeface, Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(pill("🗑  מחיקה", false, BAD) {
             val list = Store.items(this); list.removeAll { it.id == item.id }
-            listOfNotNull(item.file, item.original).distinct().forEach { File(Store.stickerDir(this), it).delete() }
+            deleteFiles(item)
             Store.save(this, list); selectedId = null
             applyChanges(); renderTiles(); renderEditor()
         })
         c.addView(row)
+
+        if (item.kind == Kind.CAMERA) {
+            c.addView(TextView(this).apply {
+                text = "התמונה מופיעה בתוך מסגרת שחורה מעוגלת סביב המצלמה הקדמית."
+                textSize = 14f; setTextColor(MUTED); setPadding(0, dp(10), 0, dp(12))
+            })
+            c.addView(pill("🖼  החלפת תמונה", true) {
+                pickCamera.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            })
+            editorBox.addView(c)
+            return
+        }
 
         // size
         c.addView(label("גודל"))
@@ -354,6 +420,10 @@ class MainActivity : AppCompatActivity() {
             c.addView(divider())
             if (item.original?.endsWith(".src") == true)
                 c.addView(toggleRow("גזירת רקע", item.cut) { setCut(item, it) })
+            if (item.cut) c.addView(toggleRow("מסגרת לבנה", item.border) { on ->
+                Store.update(this, item.id) { it.border = on; it.file = item.id + if (on) ".b.png" else ".png" }
+                applyChanges(); renderTiles()
+            })
             c.addView(toggleRow("היפוך מראה", item.flip) { on ->
                 Store.update(this, item.id) { it.flip = on }; applyChanges(); renderTiles()
             })

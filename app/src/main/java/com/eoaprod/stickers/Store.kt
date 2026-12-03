@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-enum class Kind { IMAGE, BATTERY }
+enum class Kind { IMAGE, BATTERY, CAMERA }
 
 enum class Anim(val label: String, val baseMs: Long) {
     NONE("ללא", 1000),
@@ -33,13 +33,14 @@ class Item(
     var outline: Int = 0xFFFFFFFF.toInt(),
     var original: String? = null, // untouched copy of the picked image
     var cut: Boolean = false,      // background removed
+    var border: Boolean = false,   // white sticker border around the cut-out
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("kind", kind.name).put("file", file ?: "")
         .put("x", xFrac.toDouble()).put("y", yDp.toDouble()).put("size", sizeDp.toDouble())
         .put("anim", anim.name).put("speed", speed.toDouble()).put("flip", flip)
         .put("color", color).put("outline", outline)
-        .put("original", original ?: "").put("cut", cut)
+        .put("original", original ?: "").put("cut", cut).put("border", border)
 
     companion object {
         fun fromJson(o: JSONObject) = Item(
@@ -56,6 +57,7 @@ class Item(
             outline = o.optInt("outline", 0xFFFFFFFF.toInt()),
             original = o.optString("original").ifEmpty { null },
             cut = o.optBoolean("cut", false),
+            border = o.optBoolean("border", false),
         )
     }
 }
@@ -85,8 +87,21 @@ object Store {
         set(v) = prefs(this).edit().putBoolean("enabled", v).apply()
 
     var Context.hideFullscreen: Boolean
-        get() = prefs(this).getBoolean("hideFullscreen", true)
-        set(v) = prefs(this).edit().putBoolean("hideFullscreen", v).apply()
+        get() = prefs(this).getBoolean("hideFs2", true)
+        set(v) = prefs(this).edit().putBoolean("hideFs2", v).apply()
+
+    /** Draw our own full status bar (clock, signal, wifi, battery) over the system one. */
+    var Context.barOn: Boolean
+        get() = prefs(this).getBoolean("barOn", true)
+        set(v) = prefs(this).edit().putBoolean("barOn", v).apply()
+
+    var Context.barColor: Int
+        get() = prefs(this).getInt("barColor", 0xFFFFFFFF.toInt())
+        set(v) = prefs(this).edit().putInt("barColor", v).apply()
+
+    var Context.batteryColor: Int
+        get() = prefs(this).getInt("batteryColor", 0xFF3D8BFF.toInt())
+        set(v) = prefs(this).edit().putInt("batteryColor", v).apply()
 
     var Context.hideLandscape: Boolean
         get() = prefs(this).getBoolean("hideLandscape", true)

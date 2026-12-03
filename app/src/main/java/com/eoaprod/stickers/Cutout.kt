@@ -40,7 +40,7 @@ object Cutout {
     } catch (e: Exception) { null }
 
     /** Runs background removal. Callback on the main thread with the sticker or an error text. */
-    fun make(c: Context, src: File, out: File, done: (ok: Boolean, err: String?) -> Unit) {
+    fun make(c: Context, src: File, out: File, outBorder: File, done: (ok: Boolean, err: String?) -> Unit) {
         val bmp = decode(c, src) ?: return done(false, "לא הצלחתי לקרוא את התמונה")
         val seg = SubjectSegmentation.getClient(
             SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
@@ -52,8 +52,9 @@ object Cutout {
                 Thread {
                     val ok = runCatching {
                         val trimmed = trim(fg) ?: error("empty")
-                        val sticker = outline(trimmed, max(4, (max(trimmed.width, trimmed.height) * 0.025f).toInt()))
-                        out.outputStream().use { sticker.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        out.outputStream().use { trimmed.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        val sticker = outline(trimmed, max(4, (max(trimmed.width, trimmed.height) * 0.03f).toInt()))
+                        outBorder.outputStream().use { sticker.compress(Bitmap.CompressFormat.PNG, 100, it) }
                     }.isSuccess
                     android.os.Handler(c.mainLooper).post {
                         done(ok, if (ok) null else "לא נמצאה דמות בתמונה")
